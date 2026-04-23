@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema CETAC 12</title>
+
+<style>
+:root{
+    --azul:#2563eb;
+    --azul2:#3b82f6;
+    --fondo:hsl(210, 45%, 70%);
+    --card:#ffffff;
+    --texto:#111;
+}
+.dark{
+    --fondo:#0f172a;
+    --card:#1e293b;
+    --texto:#f1f5f9;
+}
+body{margin:0;font-family:'Segoe UI';background:var(--fondo);color:var(--texto);}
+
+/* LOGIN */
+#login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;}
+
+/* INPUTS */
+input{padding:10px;margin:8px;border-radius:8px;border:1px solid #ccc;}
+
+/* BOTONES */
+button{
+    padding:8px 10px;
+    background:linear-gradient(45deg,var(--azul),var(--azul2));
+    color:white;border:none;border-radius:8px;cursor:pointer;
+}
+
+/* ALERTA */
+.alerta{
+    position:fixed;top:20px;right:20px;
+    background:#ef4444;color:white;
+    padding:15px;border-radius:10px;display:none;
+}
+
+/* SIDEBAR */
+.sidebar{
+    width:230px;height:100vh;
+    background:linear-gradient(180deg,var(--azul),#1e3a8a);
+    position:fixed;color:white;padding:20px;
+}
+.sidebar button{width:100%;margin:5px 0;}
+
+/* MAIN */
+.main{margin-left:230px;padding:20px;}
+
+/* CARDS */
+.card{
+    background:var(--card);
+    padding:20px;margin:10px;
+    border-radius:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+/* GRID */
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:15px;
+}
+
+/* TABLA */
+table{width:100%;border-collapse:collapse;}
+th{background:var(--azul);color:white;}
+td,th{padding:10px;text-align:center;}
+
+.seccion{display:none;}
+.activa{display:block;}
+</style>
+</head>
+
+<body>
+
+<div class="alerta" id="alerta"></div>
+
+<!-- LOGIN -->
+<div id="login">
+    <h2>Sistema CETAC 12</h2>
+    <input id="usuario" placeholder="Usuario">
+    <input id="password" type="password" placeholder="Contraseña">
+    <button onclick="entrar()">Ingresar</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<div class="sidebar">
+    <h2>CETAC 12</h2>
+    <button onclick="mostrar('dashboard')">Inicio</button>
+    <button onclick="mostrar('registro')">Registrar</button>
+    <button onclick="mostrar('lista')">Alumnos</button>
+    <button onclick="mostrar('calificaciones')">Calificaciones</button>
+    <button onclick="modoOscuro()">🌙 Modo oscuro</button>
+</div>
+
+<div class="main">
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="seccion activa">
+    <div class="grid">
+        <div class="card" id="totalAlumnos">Alumnos: 0</div>
+        <div class="card" id="totalCalificaciones">Calificaciones: 0</div>
+    </div>
+</div>
+
+<!-- REGISTRO -->
+<div id="registro" class="seccion">
+    <div class="card">
+        <h2>Registrar Alumno</h2>
+        <input id="nombre" placeholder="Nombre">
+        <input id="grupo" placeholder="Grupo">
+        <button onclick="registrar()">Guardar</button>
+    </div>
+</div>
+
+<!-- LISTA -->
+<div id="lista" class="seccion">
+    <div class="card">
+        <h2>Alumnos</h2>
+        <input id="buscador" placeholder="Buscar..." onkeyup="buscar()">
+        <table id="tablaAlumnos"></table>
+    </div>
+</div>
+
+<!-- CALIFICACIONES -->
+<div id="calificaciones" class="seccion">
+    <div class="card">
+        <input id="alumnoCal" placeholder="Nombre">
+        <input id="calificacion" placeholder="Calificación">
+        <button onclick="guardarCalificacion()">Guardar</button>
+    </div>
+
+    <div class="card">
+        <table id="tablaCalificaciones"></table>
+    </div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+// ALERTA
+function alerta(msg){
+    let a=document.getElementById("alerta");
+    a.innerText=msg;
+    a.style.display="block";
+    setTimeout(()=>a.style.display="none",3000);
+}
+
+// LOGIN
+function entrar(){
+    if(usuario.value==="admin" && password.value==="1234"){
+        login.style.display="none";
+        app.style.display="block";
+        actualizarDashboard();
+        cargarAlumnos();
+        cargarCalificaciones();
+    } else alerta("❌ Datos incorrectos");
+}
+
+// MODO OSCURO
+function modoOscuro(){
+    document.body.classList.toggle("dark");
+}
+
+// NAV
+function mostrar(sec){
+    document.querySelectorAll(".seccion").forEach(s=>s.classList.remove("activa"));
+    document.getElementById(sec).classList.add("activa");
+}
+
+// REGISTRAR
+function registrar(){
+    if(!nombre.value || !grupo.value){
+        alerta("⚠️ Completa los campos");
+        return;
+    }
+
+    let alumnos=JSON.parse(localStorage.getItem("alumnos"))||[];
+    alumnos.push({nombre:nombre.value,grupo:grupo.value});
+    localStorage.setItem("alumnos",JSON.stringify(alumnos));
+
+    nombre.value="";grupo.value="";
+    cargarAlumnos();
+    actualizarDashboard();
+}
+
+// BUSCADOR
+function buscar(){
+    let f=buscador.value.toLowerCase();
+    let filas=document.querySelectorAll("#tablaAlumnos tr");
+
+    filas.forEach((fila,i)=>{
+        if(i===0)return;
+        fila.style.display=fila.innerText.toLowerCase().includes(f)?"":"none";
+    });
+}
+
+// ALUMNOS
+function cargarAlumnos(){
+    let alumnos=JSON.parse(localStorage.getItem("alumnos"))||[];
+
+    tablaAlumnos.innerHTML="<tr><th>Nombre</th><th>Grupo</th><th>Acciones</th></tr>";
+
+    alumnos.forEach((a,i)=>{
+        tablaAlumnos.innerHTML+=`
+        <tr>
+        <td>${a.nombre}</td>
+        <td>${a.grupo}</td>
+        <td>
+        <button onclick="editarAlumno(${i})">✏️</button>
+        <button onclick="eliminarAlumno(${i})">🗑️</button>
+        </td>
+        </tr>`;
+    });
+}
+
+function editarAlumno(i){
+    let alumnos=JSON.parse(localStorage.getItem("alumnos"));
+    let n=prompt("Nuevo nombre:",alumnos[i].nombre);
+    let g=prompt("Nuevo grupo:",alumnos[i].grupo);
+
+    if(!n||!g)return alerta("⚠️ inválido");
+
+    alumnos[i]={nombre:n,grupo:g};
+    localStorage.setItem("alumnos",JSON.stringify(alumnos));
+    cargarAlumnos();
+}
+
+function eliminarAlumno(i){
+    if(!confirm("Eliminar alumno?"))return;
+    let alumnos=JSON.parse(localStorage.getItem("alumnos"));
+    alumnos.splice(i,1);
+    localStorage.setItem("alumnos",JSON.stringify(alumnos));
+    cargarAlumnos();
+    actualizarDashboard();
+}
+
+// CALIFICACIONES
+function guardarCalificacion(){
+    let datos=JSON.parse(localStorage.getItem("calificaciones"))||[];
+    datos.push({nombre:alumnoCal.value,cal:parseFloat(calificacion.value)});
+    localStorage.setItem("calificaciones",JSON.stringify(datos));
+
+    alumnoCal.value="";calificacion.value="";
+    cargarCalificaciones();
+    actualizarDashboard();
+}
+
+function cargarCalificaciones(){
+    let datos=JSON.parse(localStorage.getItem("calificaciones"))||[];
+
+    tablaCalificaciones.innerHTML="<tr><th>Nombre</th><th>Calificación</th><th>Acciones</th></tr>";
+
+    datos.forEach((c,i)=>{
+        tablaCalificaciones.innerHTML+=`
+        <tr>
+        <td>${c.nombre}</td>
+        <td>${c.cal}</td>
+        <td>
+        <button onclick="editarCal(${i})">✏️</button>
+        <button onclick="eliminarCal(${i})">🗑️</button>
+        </td>
+        </tr>`;
+    });
+}
+
+function editarCal(i){
+    let datos=JSON.parse(localStorage.getItem("calificaciones"));
+    let n=prompt("Nombre:",datos[i].nombre);
+    let c=prompt("Calificación:",datos[i].cal);
+
+    if(!n||isNaN(c))return alerta("⚠️ inválido");
+
+    datos[i]={nombre:n,cal:parseFloat(c)};
+    localStorage.setItem("calificaciones",JSON.stringify(datos));
+    cargarCalificaciones();
+}
+
+function eliminarCal(i){
+    if(!confirm("Eliminar calificación?"))return;
+    let datos=JSON.parse(localStorage.getItem("calificaciones"));
+    datos.splice(i,1);
+    localStorage.setItem("calificaciones",JSON.stringify(datos));
+    cargarCalificaciones();
+    actualizarDashboard();
+}
+
+// DASHBOARD
+function actualizarDashboard(){
+    let a=JSON.parse(localStorage.getItem("alumnos"))||[];
+    let c=JSON.parse(localStorage.getItem("calificaciones"))||[];
+
+    totalAlumnos.innerText="Alumnos: "+a.length;
+    totalCalificaciones.innerText="Calificaciones: "+c.length;
+}
+
+</script>
+
+</body>
+</html>
